@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { writeXlsx } from 'hucre';
+import { errorMessage, parseXmlDocument } from './xml-utils';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -84,19 +85,7 @@ export class DrugTraceabilityCodeExtractionService {
  * traceability XML document.
  */
 function extractCodes(content: string): string[] {
-  const text = content.replace(/^\uFEFF/, '');
-  if (text.trim().length === 0) {
-    throw new Error('文件内容为空');
-  }
-
-  const doc = new DOMParser().parseFromString(text, 'application/xml');
-  const parserError = doc.querySelector('parsererror');
-  if (parserError) {
-    throw new Error(`XML 解析失败：${formatParserError(parserError.textContent ?? '')}`);
-  }
-  if (!doc.documentElement) {
-    throw new Error('XML 解析失败：无法读取文档结构');
-  }
+  const doc = parseXmlDocument(content);
 
   // The wildcard namespace also matches Data nodes in documents that
   // declare a default or prefixed namespace.
@@ -115,32 +104,4 @@ function extractCodes(content: string): string[] {
   }
 
   return codes;
-}
-
-/** Turn a browser parsererror message into a short, readable reason. */
-function formatParserError(raw: string): string {
-  const text = raw
-    .replace(/\s+/g, ' ')
-    .replace(/^This page contains the following errors:\s*/i, '')
-    .replace(/\s*Below is a rendering of the page up to the first error\.?\s*$/i, '')
-    .trim();
-
-  const match = /error on line (\d+)(?: at column (\d+))?:\s*(.*)/i.exec(text);
-  if (match) {
-    const [, line, column, message] = match;
-    const position = column ? `第 ${line} 行第 ${column} 列` : `第 ${line} 行`;
-    return `${position}：${message.trim()}`;
-  }
-
-  // Other engines (e.g. jsdom) report "line:column: message".
-  const shortForm = /^(\d+):(\d+):\s*(.*)$/.exec(text);
-  if (shortForm) {
-    return `第 ${shortForm[1]} 行第 ${shortForm[2]} 列：${shortForm[3].trim()}`;
-  }
-
-  return text;
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

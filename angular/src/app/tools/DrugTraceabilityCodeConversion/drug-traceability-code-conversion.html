@@ -194,4 +194,194 @@
       }
     </mat-card-content>
   </mat-card>
+
+  <!-- 药品追溯码XML批量转换工具 -->
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-title>药品追溯码XML批量转换工具</mat-card-title>
+      <mat-card-subtitle>
+        批量转换多个XML文件的Event文件类型，并可选替换Actor、出库日期时间和ToCorpID
+      </mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      <!-- File Upload -->
+      <div class="field-row">
+        <label class="field-label">上传XML文件（可多选）</label>
+        <div class="file-upload-row">
+          <input
+            #batchInput
+            type="file"
+            accept=".xml,text/xml,application/xml"
+            multiple
+            hidden
+            (change)="onBatchFilesChange($event)"
+          />
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="converting()"
+            (click)="batchInput.click()"
+          >
+            选择文件
+          </button>
+          @if (batchFiles().length > 0) {
+            <span class="file-name">{{ batchFiles().length }} 个文件</span>
+            <button
+              mat-button
+              type="button"
+              [disabled]="converting()"
+              (click)="clearBatchConversion()"
+            >
+              清除
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Actor -->
+      <mat-form-field appearance="outline">
+        <mat-label>Actor</mat-label>
+        <input matInput [(ngModel)]="batchActor" />
+        <mat-hint>留空则不修改</mat-hint>
+      </mat-form-field>
+
+      <!-- ActDate + ActTime -->
+      <div class="date-time-row">
+        <mat-form-field appearance="outline">
+          <mat-label>出库日期</mat-label>
+          <input matInput [matDatepicker]="batchPicker" [(ngModel)]="batchActDate" />
+          <mat-datepicker-toggle matSuffix [for]="batchPicker" />
+          <mat-datepicker #batchPicker />
+          <mat-hint>留空则不修改</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>出库时间</mat-label>
+          <input
+            matInput
+            type="time"
+            step="1"
+            [disabled]="!batchActDate()"
+            [(ngModel)]="batchActTime"
+          />
+          <mat-hint>日期留空时忽略，时间留空按 00:00:00</mat-hint>
+        </mat-form-field>
+      </div>
+
+      <!-- ToCorpID -->
+      <mat-form-field appearance="outline">
+        <mat-label>ToCorpID</mat-label>
+        <input matInput [(ngModel)]="batchToCorpID" />
+        <mat-hint>留空则不修改</mat-hint>
+      </mat-form-field>
+
+      <!-- Event type -->
+      <mat-form-field appearance="outline">
+        <mat-label>Event Name（必填）</mat-label>
+        <input
+          matInput
+          required
+          [ngModel]="eventName()"
+          (ngModelChange)="onEventNameChange($event)"
+          placeholder="PurchaseWareHouseIn"
+        />
+        <mat-hint>文件类型，必填，自动去除空格和引号</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Event MainAction（必填）</mat-label>
+        <input
+          matInput
+          required
+          [ngModel]="eventMainAction()"
+          (ngModelChange)="onEventMainActionChange($event)"
+          placeholder="WareHouseIn"
+        />
+        <mat-hint>文件类型，必填，自动去除空格和引号</mat-hint>
+      </mat-form-field>
+
+      <!-- Actions -->
+      <div class="button-row">
+        <button
+          mat-raised-button
+          color="primary"
+          [disabled]="!canConvert()"
+          (click)="convertXmlFiles()"
+        >
+          开始转换
+        </button>
+        @if (hasConvertedFiles()) {
+          <button mat-stroked-button type="button" (click)="downloadConvertedZip()">
+            全部下载 (ZIP)
+          </button>
+        }
+      </div>
+
+      @if (converting()) {
+        <mat-progress-bar mode="determinate" [value]="conversionPercent()" />
+        <p class="preview-note">
+          正在转换 {{ conversionProcessed() }} / {{ conversionTotal() }} 个文件…
+        </p>
+      }
+
+      @if (conversionResult(); as result) {
+        <p class="result-summary">
+          成功转换 {{ result.successCount }} 个文件，共
+          <strong>{{ convertedDataCount() }}</strong> 条 Data 记录。
+          @if (result.failures.length > 0) {
+            <span class="failure-count">{{ result.failures.length }} 个文件转换失败。</span>
+          }
+        </p>
+
+        @if (result.files.length > 0) {
+          <div class="preview-scroll">
+            <table class="preview-table">
+              <thead>
+                <tr>
+                  <th>文件名</th>
+                  <th>Data 条数</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (file of result.files; track $index) {
+                  <tr>
+                    <td class="failure-file">{{ file.fileName }}</td>
+                    <td>{{ file.dataCount }}</td>
+                    <td>
+                      <button mat-button type="button" (click)="downloadConvertedFile(file)">
+                        下载
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (result.failures.length > 0) {
+          <p class="failure-title">转换失败的文件</p>
+          <div class="preview-scroll">
+            <table class="preview-table failure-table">
+              <thead>
+                <tr>
+                  <th>文件名</th>
+                  <th>原因</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (failure of result.failures; track $index) {
+                  <tr>
+                    <td class="failure-file">{{ failure.fileName }}</td>
+                    <td>{{ failure.reason }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    </mat-card-content>
+  </mat-card>
 </div>
